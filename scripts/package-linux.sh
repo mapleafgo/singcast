@@ -194,6 +194,7 @@ build_appimage() {
 
   local ai_dir; ai_dir="$(mktemp -d)"
   trap 'rm -rf "$ai_dir"' RETURN
+  chmod 755 "$ai_dir"
 
   mkdir -p "$ai_dir/usr/bin" "$ai_dir/usr/lib" "$ai_dir/usr/share/applications" "$ai_dir/usr/share/icons/hicolor/scalable/apps"
 
@@ -217,12 +218,25 @@ EOF
   cp "$ai_dir/$APP_NAME.desktop" "$ai_dir/usr/share/applications/$APP_NAME.desktop"
 
   # icon
-  if [ -f "$PROJECT_ROOT/assets/logo.svg" ]; then
+  if [ -f "$PROJECT_ROOT/assets/icon.png" ]; then
+    cp "$PROJECT_ROOT/assets/icon.png" "$ai_dir/$APP_NAME.png"
+  elif [ -f "$PROJECT_ROOT/assets/logo.svg" ]; then
     cp "$PROJECT_ROOT/assets/logo.svg" "$ai_dir/$APP_NAME.svg"
   elif [ -f "$PROJECT_ROOT/aurpkg/singcast/singcast.svg" ]; then
     cp "$PROJECT_ROOT/aurpkg/singcast/singcast.svg" "$ai_dir/$APP_NAME.svg"
   fi
-  cp "$ai_dir/$APP_NAME.svg" "$ai_dir/usr/share/icons/hicolor/scalable/apps/$APP_NAME.svg" 2>/dev/null || true
+  if [ -f "$ai_dir/$APP_NAME.svg" ]; then
+    cp "$ai_dir/$APP_NAME.svg" "$ai_dir/usr/share/icons/hicolor/scalable/apps/$APP_NAME.svg"
+  elif [ -f "$ai_dir/$APP_NAME.png" ]; then
+    mkdir -p "$ai_dir/usr/share/icons/hicolor/256x256/apps"
+    cp "$ai_dir/$APP_NAME.png" "$ai_dir/usr/share/icons/hicolor/256x256/apps/$APP_NAME.png"
+  else
+    echo "Error: no AppImage icon found for $APP_NAME" >&2
+    return 1
+  fi
+
+  chmod -R a+rX "$ai_dir"
+  chmod a+rx "$ai_dir/AppRun"
 
   local output="$PKG_DIR/$APP_NAME-$VERSION-linux-$ARTIFACT_ARCH.AppImage"
   ARCH=$APPIMAGE_ARCH APPIMAGE_EXTRACT_AND_RUN=1 appimagetool "$ai_dir" "$output" 2>&1 || {
