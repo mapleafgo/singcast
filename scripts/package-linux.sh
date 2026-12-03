@@ -194,8 +194,6 @@ build_appimage() {
 
   local ai_dir; ai_dir="$(mktemp -d)"
   trap 'rm -rf "$ai_dir"' RETURN
-  chmod 755 "$ai_dir"
-
   mkdir -p "$ai_dir/usr/bin" "$ai_dir/usr/lib" "$ai_dir/usr/share/applications" "$ai_dir/usr/share/icons/hicolor/scalable/apps"
 
   # AppDir 结构：所有文件放 usr/，AppRun 软链到主程序
@@ -236,7 +234,19 @@ EOF
   fi
 
   chmod -R a+rX "$ai_dir"
+  # mktemp 生成的目录必须显式允许其他用户遍历；在递归权限设置后再次固定顶层权限。
+  chmod 755 "$ai_dir"
   chmod a+rx "$ai_dir/AppRun"
+
+  # appimagetool 依赖 AppDir 顶层图标生成 .DirIcon，直接校验并复制到标准文件名。
+  if [ -f "$PROJECT_ROOT/assets/icon.png" ]; then
+    install -m 644 "$PROJECT_ROOT/assets/icon.png" "$ai_dir/$APP_NAME.png"
+    install -m 644 "$PROJECT_ROOT/assets/icon.png" "$ai_dir/.DirIcon"
+  fi
+  if [ ! -r "$ai_dir/$APP_NAME.png" ] || [ ! -r "$ai_dir/.DirIcon" ]; then
+    echo "Error: AppImage icon is missing or unreadable in $ai_dir" >&2
+    return 1
+  fi
 
   local output="$PKG_DIR/$APP_NAME-$VERSION-linux-$ARTIFACT_ARCH.AppImage"
   ARCH=$APPIMAGE_ARCH APPIMAGE_EXTRACT_AND_RUN=1 appimagetool "$ai_dir" "$output" 2>&1 || {
