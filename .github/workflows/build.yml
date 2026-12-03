@@ -49,8 +49,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # workflow_dispatch 时必须检出目标 tag，否则产物版本号与源码不符
-          ref: ${{ inputs.tag || github.ref }}
+          # 手动重发时使用选定分支上的修复代码；版本仍由 inputs.tag 指定。
+          # release 事件的 github.ref 本身就是对应 tag。
+          ref: ${{ github.ref }}
 
       - name: Enable long paths
         run: git config --global core.longpaths true
@@ -212,8 +213,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # workflow_dispatch 时必须检出目标 tag，否则产物版本号与源码不符
-          ref: ${{ inputs.tag || github.ref }}
+          # 手动重发时使用选定分支上的修复代码；版本仍由 inputs.tag 指定。
+          # release 事件的 github.ref 本身就是对应 tag。
+          ref: ${{ github.ref }}
       # ARM64：Flutter 无稳定版 SDK 发布，用 main channel git clone
       - name: Setup Flutter (ARM64)
         if: matrix.arch == 'arm64'
@@ -286,8 +288,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # workflow_dispatch 时必须检出目标 tag，否则产物版本号与源码不符
-          ref: ${{ inputs.tag || github.ref }}
+          # 手动重发时使用选定分支上的修复代码；版本仍由 inputs.tag 指定。
+          # release 事件的 github.ref 本身就是对应 tag。
+          ref: ${{ github.ref }}
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -344,8 +347,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # workflow_dispatch 时必须检出目标 tag，否则产物版本号与源码不符
-          ref: ${{ inputs.tag || github.ref }}
+          # 手动重发时使用选定分支上的修复代码；版本仍由 inputs.tag 指定。
+          # release 事件的 github.ref 本身就是对应 tag。
+          ref: ${{ github.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: liberica
@@ -425,8 +429,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # workflow_dispatch 时必须检出目标 tag，否则产物版本号与源码不符
-          ref: ${{ inputs.tag || github.ref }}
+          # 手动重发时使用选定分支上的修复代码；版本仍由 inputs.tag 指定。
+          # release 事件的 github.ref 本身就是对应 tag。
+          ref: ${{ github.ref }}
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
