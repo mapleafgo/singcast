@@ -20,7 +20,7 @@ permissions:
 
 env:
   FLUTTER_VERSION: "3.47.7"
-  CORE_VERSION: "v1.3.0"
+  CORE_VERSION: "v1.3.2"
   # pubspec.lock 由该镜像生成；CI 必须使用同源，避免 Pub 重解析并升级依赖。
   PUB_HOSTED_URL: "https://pub.flutter-io.cn"
   VERSION: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
@@ -251,7 +251,7 @@ jobs:
 
       - name: Download core
         run: |
-          curl -L "https://github.com/mapleafgo/singcast-cli/releases/download/$CORE_VERSION/singcast-$CORE_VERSION-linux-${{ matrix.core_arch }}.tar.gz" -o singcast-core.tar.gz
+          curl -fL "https://github.com/mapleafgo/singcast-cli/releases/download/$CORE_VERSION/singcast-$CORE_VERSION-linux-${{ matrix.core_arch }}.tar.gz" -o singcast-core.tar.gz
           tar -zxf singcast-core.tar.gz
           chmod +x singcast-linux-${{ matrix.core_arch }}
           mv singcast-linux-${{ matrix.core_arch }} linux/core/singcast-core
@@ -393,7 +393,7 @@ jobs:
 
       - name: Download core
         run: |
-          curl -L "https://github.com/mapleafgo/singcast-cli/releases/download/$CORE_VERSION/libsingcast-$CORE_VERSION-android-${{ matrix.core_arch }}.tar.gz" -o libsingcast.tar.gz
+          curl -fL "https://github.com/mapleafgo/singcast-cli/releases/download/$CORE_VERSION/libsingcast-$CORE_VERSION-android-${{ matrix.core_arch }}.tar.gz" -o libsingcast.tar.gz
           tar -zxf libsingcast.tar.gz
           mv libsingcast-android-${{ matrix.core_arch }}.aar android/app/libs/libsingcast.aar
 

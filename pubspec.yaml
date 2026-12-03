@@ -15,7 +15,7 @@ dependencies:
   signals_flutter: ^7.1.0
 
   # 路由
-  go_router: ^18.0.2
+  go_router: ^18.1.5
 
   # JSON
   json_annotation: ^4.12.0
@@ -26,7 +26,7 @@ dependencies:
   local_notifier: ^0.1.6
 
   # 国际化
-  slang: ^4.19.2
+  slang: ^4.19.3
   slang_flutter: ^4.19.0
   flutter_localizations:
     sdk: flutter
@@ -35,7 +35,7 @@ dependencies:
   win32: ^6.4.0
   win32_registry: ^3.0.3
   ffi: ^2.2.0
-  file_picker: ^13.1.0
+  file_picker: ^13.4.1
   package_info_plus: ^10.2.2
   pub_semver: ^2.2.1
   url_launcher: ^6.3.3
@@ -51,7 +51,7 @@ dependencies:
   flutter_staggered_grid_view: ^0.7.0
   desktop_tray: ^2026.6.25
   yaml: ^3.1.4
-  flutter_svg: ^2.3.0
+  flutter_svg: ^2.5.1
   dart_ipc: ^2.0.2
   app_links: ^7.2.2
 
@@ -62,7 +62,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.16.2
   slang_build_runner: ^4.19.0
-  json_serializable: ^6.14.1
+  json_serializable: ^6.15.2
   flutter_native_splash: ^2.4.8
   flutter_launcher_icons: ^0.14.4
 
