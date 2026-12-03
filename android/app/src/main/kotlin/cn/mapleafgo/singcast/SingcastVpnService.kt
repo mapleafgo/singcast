@@ -11,7 +11,13 @@ import android.net.VpnService
 import android.os.Binder
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.content.pm.PackageManager
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import android.service.quicksettings.TileService
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -52,6 +58,34 @@ class SingcastVpnService : VpnService() {
         /// intent-filter（android.net.VpnService）一致；intent 不带任何配置 extras。
         const val ACTION_SYSTEM_ALWAYS_ON = "android.net.VpnService"
         private const val TAG = "SingcastVpn"
+        private const val POLICY_WAIT_MS = 5000L
+        private val pendingPolicy = AtomicReference<PolicyWrite?>()
+
+        internal fun claimPolicyWrite(id: String): Long =
+            pendingPolicy.get()?.claim(id) ?: 0L
+
+        internal fun policyWriterDestroyed(context: Context, writer: PolicyWriter) {
+            synchronized(writer) {
+                writer.closed = true
+                val request = pendingPolicy.get() ?: return
+                if (request.writer !== writer) return
+                // 引擎已销毁，不会再开始写入。磁盘原子替换的结果是最终依据。
+                val stored = runCatching { TileConfigReader.readPolicy(context) }.getOrNull()
+                request.writerDestroyed(stored == request.candidate)
+            }
+        }
+
+        internal fun hasPendingPolicyWrite(): Boolean = pendingPolicy.get() != null
+
+        internal fun finishPolicyWrite(id: String, saved: Boolean) {
+            pendingPolicy.get()?.complete(id, saved)
+        }
+
+        private fun awaitPendingPolicy(deadline: Long): Boolean {
+            val request = pendingPolicy.get() ?: return true
+            val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+            return request.awaitSettlement(remaining)
+        }
 
         @Volatile
         var isServiceRunning = false
@@ -118,7 +152,10 @@ class SingcastVpnService : VpnService() {
         registerFallbackCallbacks()
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onBind(intent: Intent?): IBinder? {
+        // Android 通过 VpnService 的 Binder 通知服务撤权。
+        return if (intent?.action == SERVICE_INTERFACE) super.onBind(intent) else binder
+    }
 
     override fun onDestroy() {
         if (activeService === this) activeService = null
@@ -206,45 +243,192 @@ class SingcastVpnService : VpnService() {
         connect(content, cfg.ruleSetProxy, cfg.ipv6)
     }
 
+    internal class PolicyWriter {
+        var closed = false
+    }
+
+    internal class PolicyWrite(
+        val id: String,
+        val writer: PolicyWriter,
+        val candidate: PerAppProxyPolicy,
+        private val clock: () -> Long = SystemClock::elapsedRealtime,
+        private val onSettled: (PolicyWrite) -> Unit,
+    ) {
+        private val deadline = clock() + POLICY_WAIT_MS
+        val done = CountDownLatch(1)
+        @Volatile var saved: Boolean? = null
+            private set
+        private var writing = false
+
+        fun awaitSettlement(timeoutMs: Long): Boolean =
+            done.await(timeoutMs, TimeUnit.MILLISECONDS)
+
+        @Synchronized fun claim(requestId: String): Long {
+            val remaining = deadline - clock()
+            if (id != requestId || saved != null || writing || remaining <= 0) return 0L
+            writing = true
+            return remaining
+        }
+
+        @Synchronized fun complete(requestId: String, success: Boolean) {
+            if (id != requestId || !writing || saved != null) return
+            settle(success)
+        }
+
+        @Synchronized fun expireUnused() {
+            if (!writing && saved == null) settle(false)
+        }
+
+        @Synchronized fun writerDestroyed(success: Boolean) {
+            if (saved == null) settle(writing && success)
+        }
+
+        private fun settle(success: Boolean) {
+            saved = success
+            onSettled(this)
+            done.countDown()
+        }
+    }
+
+    private data class VpnConfig(val content: String, val proxy: String, val ipv6: Boolean)
+    private val vpnConfigLock = Any()
+    @Volatile private var activeVpnConfig: VpnConfig? = null
+    private val applyingPolicy = AtomicBoolean(false)
+    private val vpnGeneration = VpnSessionGeneration()
+
+    internal fun applyPerAppPolicy(
+        id: String,
+        candidate: PerAppProxyPolicy,
+        writer: PolicyWriter,
+        authorize: () -> Unit,
+        reconcile: () -> Unit,
+        reply: (String) -> Unit,
+    ) {
+        if (!isServiceRunning || hasPendingPolicyWrite() || !applyingPolicy.compareAndSet(false, true)) {
+            reply("busy")
+            return
+        }
+        val generation = vpnGeneration.current()
+        Thread({
+            val outcome = try {
+                synchronized(vpnConfigLock) {
+                    val config = activeVpnConfig
+                    if (config == null || !isCurrentSession(generation)) {
+                        "cancelled"
+                    } else {
+                        applyPolicy(config, generation, id, candidate, writer, authorize, reconcile)
+                    }
+                }
+            } catch (e: Exception) {
+                AppLog.e(TAG, "分应用策略应用异常", e)
+                if (isCurrentSession(generation)) disconnect("per_app_apply_failed")
+                "disconnected"
+            } finally {
+                applyingPolicy.set(false)
+            }
+            reply(outcome)
+        }, "vpn-per-app-policy").start()
+    }
+
+    private fun applyPolicy(
+        config: VpnConfig,
+        generation: Long,
+        id: String,
+        candidate: PerAppProxyPolicy,
+        writer: PolicyWriter,
+        authorize: () -> Unit,
+        reconcile: () -> Unit,
+    ): String {
+        val previous = activePerAppPolicy
+        try {
+            startConfiguredVpn(config, candidate, generation)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "分应用策略重连失败", e)
+            return restorePolicy(config, previous, generation)
+        }
+        val request = vpnGeneration.ifCurrent(generation) {
+            if (disconnected.get()) return@ifCurrent null
+            synchronized(writer) {
+                if (writer.closed) null else PolicyWrite(id, writer, candidate) { settled ->
+                    pendingPolicy.compareAndSet(settled, null)
+                }.also {
+                    check(pendingPolicy.compareAndSet(null, it))
+                }
+            }
+        }
+        if (request == null) {
+            return if (isCurrentSession(generation)) restorePolicy(config, previous, generation)
+            else "cancelled"
+        }
+        authorize()
+        if (!request.done.await(POLICY_WAIT_MS, TimeUnit.MILLISECONDS)) {
+            request.expireUnused()
+            if (request.saved == null) reconcile()
+        }
+        if (!request.done.await(POLICY_WAIT_MS, TimeUnit.MILLISECONDS)) {
+            if (isCurrentSession(generation)) disconnect("per_app_commit_timeout")
+            return "disconnected"
+        }
+        if (!isCurrentSession(generation)) return "cancelled"
+        if (request.saved != true) return restorePolicy(config, previous, generation)
+        activePerAppPolicy = candidate
+        return "applied"
+    }
+
+    private fun restorePolicy(config: VpnConfig, previous: PerAppProxyPolicy, generation: Long): String {
+        if (!isCurrentSession(generation)) return "cancelled"
+        return try {
+            startConfiguredVpn(config, previous, generation)
+            if (isCurrentSession(generation)) "restored" else "cancelled"
+        } catch (e: Exception) {
+            AppLog.e(TAG, "恢复之前的 VPN 策略失败", e)
+            if (isCurrentSession(generation)) disconnect("per_app_restore_failed")
+            "disconnected"
+        }
+    }
+
     private fun connect(configContent: String, ruleSetProxy: String, enableIpv6: Boolean = true) {
-        if (!running.compareAndSet(false, true)) {
+        val generation = vpnGeneration.advance {
+            if (!running.compareAndSet(false, true)) false
+            else {
+                disconnected.set(false)
+                true
+            }
+        }
+        if (generation == null) {
             AppLog.w(TAG, "connect: already running, ignoring duplicate start")
             return
         }
         val connectStart = System.currentTimeMillis()
-        disconnected.set(false)
+        val policyWaitDeadline = SystemClock.elapsedRealtime() + POLICY_WAIT_MS
         resetStats()
         AppLog.i(TAG, "connect: starting VPN connection thread (config=${configContent.length} chars)")
         ipv6Enabled = enableIpv6
 
         Thread({
             try {
-                if (disconnected.get()) {
+                if (!isCurrentSession(generation)) {
                     AppLog.w(TAG, "connect: disconnected before start, aborting")
                     return@Thread
                 }
+
+                // 在线策略仍在写入时先等待，避免被旧会话的配置锁额外延长等候时间。
+                check(awaitPendingPolicy(policyWaitDeadline)) { "PER_APP_COMMIT_PENDING" }
+                if (!isCurrentSession(generation)) return@Thread
 
                 // 磁贴可能在 App 未启动（内核未 init）或内核 stop 后重新连接。
                 // startWithContent 要求内核处于 initialized 以上状态，
                 // created 状态会报 "invalid state created"。
                 Mobile.initCoreForVpnService(this@SingcastVpnService)
 
-                Mobile.startWithContent(configContent, ruleSetProxy, onPrepare = {
-                    // 在 coreLock 临界区内复查：disconnect() 可能已经抢先跑完
-                    // stopCore，此处若照常 establish 会把 TUN 又拉起来，
-                    // 出现"UI 已断开但内核带 TUN 在跑"。
-                    if (disconnected.get()) {
-                        throw IllegalStateException("disconnected before TUN establish")
-                    }
-                    Mobile.setVpnService(this@SingcastVpnService)
-                    val fd = establishTun(enableIpv6)
-                    AppLog.i(TAG, "connect: TUN established, fd=$fd")
-                    fd
-                })
-                if (disconnected.get()) {
-                    AppLog.w(TAG, "connect: disconnected during startup, stopping core")
-                    Mobile.stopCore()
-                    return@Thread
+                val config = VpnConfig(configContent, ruleSetProxy, enableIpv6)
+                synchronized(vpnConfigLock) {
+                    if (!isCurrentSession(generation)) return@Thread
+                    val policy = TileConfigReader.readPolicy(this)
+                    startConfiguredVpn(config, policy, generation)
+                    if (!isCurrentSession(generation)) return@Thread
+                    activeVpnConfig = config
+                    activePerAppPolicy = policy
                 }
                 isServiceRunning = true
 
@@ -262,12 +446,50 @@ class SingcastVpnService : VpnService() {
                 }
             } catch (e: Throwable) {
                 AppLog.e(TAG, "connect: FAILED", e)
-                disconnect("core_start_failed")
+                if (isCurrentSession(generation)) {
+                    disconnect("core_start_failed")
+                    val message = when (e.message) {
+                        "PER_APP_COMMIT_PENDING" -> R.string.per_app_policy_pending
+                        "PER_APP_POLICY_INVALID" -> R.string.per_app_policy_invalid
+                        "PER_APP_EMPTY_INCLUDE" -> R.string.per_app_policy_empty
+                        else -> null
+                    }
+                    if (message != null) mainExecutor.execute {
+                        Toast.makeText(localizedContext(), message, Toast.LENGTH_LONG).show()
+                    }
+                }
             }
         }, "vpn-connect").start()
     }
 
-    private fun establishTun(enableIpv6: Boolean = true): Int {
+    @Volatile private var activePerAppPolicy = PerAppProxyPolicy.disabled
+
+    private fun isCurrentSession(generation: Long): Boolean =
+        !disconnected.get() && vpnGeneration.current() == generation
+
+    private fun startConfiguredVpn(config: VpnConfig, policy: PerAppProxyPolicy, generation: Long) {
+        fun start() {
+            val tun = preparePerAppTun(config.content, policy)
+            Mobile.startWithContent(tun.content, config.proxy, onPrepare = {
+                check(isCurrentSession(generation)) { "VPN disconnected before TUN establish" }
+                Mobile.setVpnService(this)
+                establishTun(config.ipv6, tun)
+            })
+        }
+        try {
+            start()
+        } catch (_: PackageManager.NameNotFoundException) {
+            start()
+        }
+    }
+
+    private fun preparePerAppTun(content: String, policy: PerAppProxyPolicy): PerAppTunConfig {
+        val visible = if (policy.mode == PerAppProxyMode.disabled) emptySet() else
+            InstalledApps.list(this).mapNotNull { it["packageName"] }.toSet()
+        return PerAppTunConfig.create(content, policy, visible)
+    }
+
+    private fun establishTun(enableIpv6: Boolean, config: PerAppTunConfig): Int {
         AppLog.d(TAG, "establishTun: creating VPN interface (ipv6=$enableIpv6)")
         val builder = Builder()
             .setSession("tun0")
@@ -282,6 +504,13 @@ class SingcastVpnService : VpnService() {
         }
         builder.setMetered(false)
 
+        for (name in config.packages) {
+            when (config.mode) {
+                PerAppProxyMode.include -> builder.addAllowedApplication(name)
+                PerAppProxyMode.exclude -> builder.addDisallowedApplication(name)
+                PerAppProxyMode.disabled -> Unit
+            }
+        }
         val result = builder.establish()
         if (result == null) {
             AppLog.e(TAG, "establishTun: builder.establish() returned null - VPN permission may be revoked")
@@ -294,11 +523,19 @@ class SingcastVpnService : VpnService() {
     }
 
     fun disconnect(reason: String = "unknown") {
-        if (!disconnected.compareAndSet(false, true)) {
+        val stopped = vpnGeneration.advance {
+            if (!disconnected.compareAndSet(false, true)) false
+            else {
+                // 已领取的写入仍需核对结果，未领取的旧授权立即失效。
+                pendingPolicy.get()?.expireUnused()
+                running.set(false)
+                true
+            }
+        }
+        if (stopped == null) {
             AppLog.d(TAG, "disconnect: already disconnected (reason=$reason), skip")
             return
         }
-        running.set(false)
         AppLog.i(TAG, "disconnect: reason=$reason")
         isServiceRunning = false
         NetworkMonitor.stopMonitoring(this)
@@ -369,15 +606,16 @@ class SingcastVpnService : VpnService() {
             return
         }
         AppLog.i(TAG, "refreshConfig: config=${content.length} chars, enabledVpn=$enabledVpn")
-        if (enabledVpn) {
-            Mobile.startWithContent(content, ruleSetProxy, onPrepare = {
-                // 必须与 connect() 一样重新绑定：重建 TUN 却不绑定 VpnService，
-                // 内核出站就拿不到 protect，会被自己的 TUN 捕获形成路由环路。
-                Mobile.setVpnService(this@SingcastVpnService)
-                establishTun(ipv6Enabled)
-            })
-        } else {
-            Mobile.startWithContent(content, ruleSetProxy)
+        val generation = vpnGeneration.current()
+        synchronized(vpnConfigLock) {
+            if (!isCurrentSession(generation)) return
+            if (enabledVpn) {
+                val config = VpnConfig(content, ruleSetProxy, ipv6Enabled)
+                startConfiguredVpn(config, activePerAppPolicy, generation)
+                activeVpnConfig = config
+            } else {
+                Mobile.startWithContent(content, ruleSetProxy)
+            }
         }
         AppLog.i(TAG, "refreshConfig: done")
     }

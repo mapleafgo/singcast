@@ -166,6 +166,21 @@ class _Translations$settings$en extends Translations$settings$zh {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
+	@override String get perAppProxyReconnect => 'Saving will briefly reconnect the VPN.';
+	@override String get perAppProxyRestored => 'Could not apply the policy. The previous policy was restored.';
+	@override String get perAppProxyDisconnected => 'Could not apply the policy. The VPN is disconnected.';
+	@override String get perAppProxyTitle => 'Per-app proxy';
+	@override String get perAppProxyDisabled => 'Disabled';
+	@override String get perAppProxyExclude => 'Exclude selected apps';
+	@override String get perAppProxyInclude => 'Include selected apps only';
+	@override String get perAppProxySearch => 'Search by name or package';
+	@override String get perAppProxyUnavailable => 'Unavailable';
+	@override String get perAppProxyDisconnect => 'Disconnect the VPN before saving.';
+	@override String get perAppProxyLockdown => 'Android VPN lockdown blocks connections from excluded apps.';
+	@override String get perAppProxyInvalid => 'The saved policy is invalid. Set a new policy or save with Disabled selected.';
+	@override String get perAppProxyEmptyInclude => 'Select at least one available app.';
+	@override String get perAppProxyLoadError => 'Could not list apps';
+	@override String get perAppProxySaveError => 'Could not save';
 	@override String get title => 'Settings';
 	@override String get sectionCore => 'Core';
 	@override String get proxyService => 'Proxy Service';
@@ -410,6 +425,21 @@ extension on TranslationsEn {
 			'profiles.empty' => 'No Profiles',
 			'profiles.emptyHint' => 'Tap the button below to add a profile',
 			'profiles.copy' => 'Copy',
+			'settings.perAppProxyReconnect' => 'Saving will briefly reconnect the VPN.',
+			'settings.perAppProxyRestored' => 'Could not apply the policy. The previous policy was restored.',
+			'settings.perAppProxyDisconnected' => 'Could not apply the policy. The VPN is disconnected.',
+			'settings.perAppProxyTitle' => 'Per-app proxy',
+			'settings.perAppProxyDisabled' => 'Disabled',
+			'settings.perAppProxyExclude' => 'Exclude selected apps',
+			'settings.perAppProxyInclude' => 'Include selected apps only',
+			'settings.perAppProxySearch' => 'Search by name or package',
+			'settings.perAppProxyUnavailable' => 'Unavailable',
+			'settings.perAppProxyDisconnect' => 'Disconnect the VPN before saving.',
+			'settings.perAppProxyLockdown' => 'Android VPN lockdown blocks connections from excluded apps.',
+			'settings.perAppProxyInvalid' => 'The saved policy is invalid. Set a new policy or save with Disabled selected.',
+			'settings.perAppProxyEmptyInclude' => 'Select at least one available app.',
+			'settings.perAppProxyLoadError' => 'Could not list apps',
+			'settings.perAppProxySaveError' => 'Could not save',
 			'settings.title' => 'Settings',
 			'settings.sectionCore' => 'Core',
 			'settings.proxyService' => 'Proxy Service',

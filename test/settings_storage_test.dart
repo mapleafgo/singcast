@@ -1,9 +1,56 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:singcast/data/local/app_settings_storage.dart';
 import 'package:singcast/domain/enums.dart';
 import 'package:singcast/utils/constants.dart';
 
 void main() {
+  test('旧设置默认关闭分应用代理并完整写入名单', () {
+    expect(AppStoredConfig.fromJson({}).toJson()['perAppProxy'], {
+      'mode': 'disabled',
+      'packageNames': <String>[],
+    });
+  });
+
+  test('保留非默认分应用策略及损坏值', () {
+    final policy = {
+      'mode': 'exclude',
+      'packageNames': ['example.app'],
+    };
+    expect(
+      AppStoredConfig.fromJson({'perAppProxy': policy})
+          .copyWith()
+          .toJson()['perAppProxy'],
+      policy,
+    );
+    expect(
+      AppStoredConfig.fromJson({'perAppProxy': null}).copyWith().toJson(),
+      containsPair('perAppProxy', null),
+    );
+  });
+
+  test('两端共用的策略样例保留损坏值并规范化有效名单', () {
+    final fixtures = jsonDecode(
+      File('android/app/src/test/resources/per-app-proxy-settings.json')
+          .readAsStringSync(),
+    ) as Map<String, dynamic>;
+    for (final entry in fixtures.entries) {
+      final raw = entry.value as Map<String, dynamic>;
+      final config = AppStoredConfig.fromJson(raw);
+      switch (entry.key) {
+        case 'legacy':
+          expect(config.perAppProxy?.mode.name, 'disabled');
+        case 'valid':
+          expect(config.perAppProxy?.packageNames, ['example.app']);
+        default:
+          expect(config.perAppProxy, isNull);
+          expect(config.toJson()['perAppProxy'], raw['perAppProxy']);
+      }
+    }
+  });
+
   group('AppStoredConfig autoStart', () {
     test('fromJson 默认值为 false', () {
       final config = AppStoredConfig.fromJson({});

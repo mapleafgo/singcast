@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:singcast/domain/enums.dart';
 import 'package:singcast/domain/profile.dart';
+import 'package:singcast/domain/per_app_proxy_policy.dart';
 import 'package:singcast/utils/constants.dart';
 import 'package:singcast/utils/log_file.dart';
 
@@ -73,6 +74,10 @@ class AppStoredConfig {
   final bool autoStart;
   final TunStack tunStack;
   final String ruleSetProxy;
+  final Object? perAppProxyJson;
+
+  PerAppProxyPolicy? get perAppProxy =>
+      PerAppProxyPolicy.tryParse(perAppProxyJson);
 
   AppStoredConfig({
     this.selectedFile,
@@ -87,6 +92,10 @@ class AppStoredConfig {
     this.autoStart = false,
     this.tunStack = TunStack.mixed,
     String? ruleSetProxy,
+    this.perAppProxyJson = const {
+      'mode': 'disabled',
+      'packageNames': <String>[],
+    },
   }) : subUA = subUA ?? '',
        ruleSetProxy = ruleSetProxy ?? Defaults.ruleSetProxy;
 
@@ -114,6 +123,9 @@ class AppStoredConfig {
         autoStart: json['auto-start'] as bool? ?? false,
         tunStack: _parseTunStack(json['tun-stack'] as String?),
         ruleSetProxy: json['rule-set-proxy'] as String?,
+        perAppProxyJson: json.containsKey(PerAppProxyPolicy.settingsKey)
+            ? json[PerAppProxyPolicy.settingsKey]
+            : PerAppProxyPolicy.disabled.toJson(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -129,6 +141,7 @@ class AppStoredConfig {
     'auto-start': autoStart,
     'tun-stack': tunStack.name,
     'rule-set-proxy': ruleSetProxy,
+    PerAppProxyPolicy.settingsKey: perAppProxy?.toJson() ?? perAppProxyJson,
   };
 
   factory AppStoredConfig.empty() =>
@@ -147,6 +160,7 @@ class AppStoredConfig {
     bool? autoStart,
     TunStack? tunStack,
     String? ruleSetProxy,
+    PerAppProxyPolicy? perAppProxy,
   }) => AppStoredConfig(
     selectedFile: selectedFile ?? this.selectedFile,
     profiles: profiles ?? this.profiles,
@@ -162,6 +176,7 @@ class AppStoredConfig {
     autoStart: autoStart ?? this.autoStart,
     tunStack: tunStack ?? this.tunStack,
     ruleSetProxy: ruleSetProxy ?? this.ruleSetProxy,
+    perAppProxyJson: perAppProxy?.toJson() ?? perAppProxyJson,
   );
 }
 

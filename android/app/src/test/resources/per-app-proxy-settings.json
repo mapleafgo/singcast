@@ -1,0 +1,13 @@
+{
+  "legacy": {},
+  "valid": {
+    "perAppProxy": {
+      "mode": "exclude",
+      "packageNames": ["example.app", "example.app", " "]
+    }
+  },
+  "explicitNull": {"perAppProxy": null},
+  "missingField": {"perAppProxy": {"mode": "disabled"}},
+  "unknownMode": {"perAppProxy": {"mode": "unknown", "packageNames": []}},
+  "wrongType": {"perAppProxy": {"mode": "include", "packageNames": [1]}}
+}

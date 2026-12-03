@@ -7,9 +7,12 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 
@@ -59,8 +62,22 @@ class MainActivity : FlutterFragmentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { /* best-effort */ }
 
-    override fun configureFlutterEngine(flutterEngine: io.flutter.embedding.engine.FlutterEngine) {
+    private val policyWriter = SingcastVpnService.PolicyWriter()
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val context = applicationContext
+        val writer = policyWriter
+        flutterEngine.addEngineLifecycleListener(object : FlutterEngine.EngineLifecycleListener {
+            override fun onPreEngineRestart() = Unit
+
+            override fun onEngineWillDestroy() {
+                // 销毁通知早于 Dart isolate 停止，待当前主线程销毁流程返回后再核对磁盘。
+                Handler(Looper.getMainLooper()).post {
+                    SingcastVpnService.policyWriterDestroyed(context, writer)
+                }
+            }
+        })
         Mobile.ensureNativeReady(this)
 
         val messenger = flutterEngine.dartExecutor.binaryMessenger
@@ -162,6 +179,44 @@ class MainActivity : FlutterFragmentActivity() {
             }
             "stopCore" -> safeCall(result) { Mobile.stopCore() }
 
+            "listPerAppProxyApps" -> safeReply(result) { InstalledApps.list(this) }
+            "isVpnLockdown" -> result.success(SingcastVpnService.activeService?.isLockdownEnabled == true)
+            "hasPendingPerAppPolicyWrite" -> result.success(SingcastVpnService.hasPendingPolicyWrite())
+            "claimPerAppPolicyWrite" -> result.success(
+                SingcastVpnService.claimPolicyWrite(args?.str("id").orEmpty()),
+            )
+            "finishPerAppPolicyWrite" -> {
+                SingcastVpnService.finishPolicyWrite(args?.str("id").orEmpty(), args?.get("saved") == true)
+                result.success(null)
+            }
+            "applyPerAppPolicy" -> {
+                val service = SingcastVpnService.activeService
+                if (service == null) {
+                    result.success("disconnected")
+                } else {
+                    try {
+                        val id = requireNotNull(args?.str("id")).also { require(it.isNotBlank()) }
+                        val values = requireNotNull(args["policy"] as? Map<*, *>)
+                        val policy = PerAppProxyPolicy.parse(org.json.JSONObject(values))
+                        service.applyPerAppPolicy(id, policy, policyWriter, {
+                            runOnUiThread { flutterChannel.invokeMethod("onPerAppPolicyAuthorized", id) }
+                        }, {
+                            runOnUiThread {
+                                flutterChannel.invokeMethod("queryPerAppPolicyWrite", id, object : MethodChannel.Result {
+                                    override fun success(value: Any?) {
+                                        if (value is Boolean) SingcastVpnService.finishPolicyWrite(id, value)
+                                    }
+                                    override fun error(code: String, message: String?, details: Any?) = Unit
+                                    override fun notImplemented() = Unit
+                                })
+                            }
+                        }, { outcome -> runOnUiThread { result.success(outcome) } })
+                    } catch (e: Exception) {
+                        result.error("PER_APP_POLICY_INVALID", e.message, null)
+                    }
+                }
+            }
+
             // VPN
             "connectVpn" -> {
                 val configContent = args?.str("configContent") ?: ""
@@ -244,6 +299,21 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun startVpn(configContent: String, ruleSetProxy: String, ipv6: Boolean, result: MethodChannel.Result) {
+        // 有未决写入时，由服务等待并校验最终提交的快照。
+        if (!SingcastVpnService.hasPendingPolicyWrite()) {
+            val policy = try {
+                TileConfigReader.readPolicy(this)
+            } catch (e: Exception) {
+                result.error("PER_APP_POLICY_INVALID", e.message, null)
+                return
+            }
+            if (policy.mode == PerAppProxyMode.include &&
+                InstalledApps.list(this).none { it["packageName"] in policy.packageNames }
+            ) {
+                result.error("PER_APP_EMPTY_INCLUDE", null, null)
+                return
+            }
+        }
         val intent = SingcastVpnService.buildConnectIntent(this, configContent, ruleSetProxy, ipv6)
         SingcastVpnService.startVpnService(this, intent)
         if (!vpnBound) {
@@ -253,7 +323,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun stopVpn() {
-        vpnService?.disconnect(SingcastVpnService.REASON_USER_DISCONNECT)
+        (vpnService ?: SingcastVpnService.activeService)?.disconnect(SingcastVpnService.REASON_USER_DISCONNECT)
         try { unbindService(vpnConnection) } catch (_: Exception) {}
         stopService(Intent(this, SingcastVpnService::class.java))
         vpnBound = false

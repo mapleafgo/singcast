@@ -289,6 +289,51 @@ class Translations$settings$zh {
 
 	// Translations
 
+	/// zh: '保存后将短暂重连 VPN。'
+	String get perAppProxyReconnect => '保存后将短暂重连 VPN。';
+
+	/// zh: '应用失败，已恢复之前的策略。'
+	String get perAppProxyRestored => '应用失败，已恢复之前的策略。';
+
+	/// zh: '应用失败，VPN 已断开。'
+	String get perAppProxyDisconnected => '应用失败，VPN 已断开。';
+
+	/// zh: '分应用代理'
+	String get perAppProxyTitle => '分应用代理';
+
+	/// zh: '关闭'
+	String get perAppProxyDisabled => '关闭';
+
+	/// zh: '排除所选应用'
+	String get perAppProxyExclude => '排除所选应用';
+
+	/// zh: '仅接管所选应用'
+	String get perAppProxyInclude => '仅接管所选应用';
+
+	/// zh: '搜索应用名称或包名'
+	String get perAppProxySearch => '搜索应用名称或包名';
+
+	/// zh: '暂不可用'
+	String get perAppProxyUnavailable => '暂不可用';
+
+	/// zh: 'VPN 已连接，请断开后保存。'
+	String get perAppProxyDisconnect => 'VPN 已连接，请断开后保存。';
+
+	/// zh: '系统 VPN 锁定会阻断未接管应用的连接。'
+	String get perAppProxyLockdown => '系统 VPN 锁定会阻断未接管应用的连接。';
+
+	/// zh: '已保存的策略损坏，请重新设置或选择关闭后保存。'
+	String get perAppProxyInvalid => '已保存的策略损坏，请重新设置或选择关闭后保存。';
+
+	/// zh: '至少选择一个可用应用。'
+	String get perAppProxyEmptyInclude => '至少选择一个可用应用。';
+
+	/// zh: '无法获取应用列表'
+	String get perAppProxyLoadError => '无法获取应用列表';
+
+	/// zh: '保存失败'
+	String get perAppProxySaveError => '保存失败';
+
 	/// zh: '设置'
 	String get title => '设置';
 
@@ -754,6 +799,21 @@ extension on Translations {
 			'profiles.empty' => '暂无订阅',
 			'profiles.emptyHint' => '点击右下角按钮添加订阅配置',
 			'profiles.copy' => '复制',
+			'settings.perAppProxyReconnect' => '保存后将短暂重连 VPN。',
+			'settings.perAppProxyRestored' => '应用失败，已恢复之前的策略。',
+			'settings.perAppProxyDisconnected' => '应用失败，VPN 已断开。',
+			'settings.perAppProxyTitle' => '分应用代理',
+			'settings.perAppProxyDisabled' => '关闭',
+			'settings.perAppProxyExclude' => '排除所选应用',
+			'settings.perAppProxyInclude' => '仅接管所选应用',
+			'settings.perAppProxySearch' => '搜索应用名称或包名',
+			'settings.perAppProxyUnavailable' => '暂不可用',
+			'settings.perAppProxyDisconnect' => 'VPN 已连接，请断开后保存。',
+			'settings.perAppProxyLockdown' => '系统 VPN 锁定会阻断未接管应用的连接。',
+			'settings.perAppProxyInvalid' => '已保存的策略损坏，请重新设置或选择关闭后保存。',
+			'settings.perAppProxyEmptyInclude' => '至少选择一个可用应用。',
+			'settings.perAppProxyLoadError' => '无法获取应用列表',
+			'settings.perAppProxySaveError' => '保存失败',
 			'settings.title' => '设置',
 			'settings.sectionCore' => '内核',
 			'settings.proxyService' => '代理服务',

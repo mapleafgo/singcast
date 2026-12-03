@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart' show ThemeMode, WidgetBuilder, Widget;
 import 'package:singcast/data/local/app_settings_storage.dart';
 import 'package:singcast/domain/profile.dart';
+import 'package:singcast/domain/per_app_proxy_policy.dart';
 import 'package:singcast/i18n/strings.g.dart';
 import 'package:singcast/utils/constants.dart';
 import 'package:singcast/utils/log_file.dart';
@@ -43,6 +44,7 @@ Widget l10nBuilder(WidgetBuilder builder) =>
     SignalBuilder(dependencies: [localeVersion], builder: builder);
 final initError = signal<String?>(null);
 final vpnConnected = signal(false);
+final perAppProxy = signal<PerAppProxyPolicy?>(PerAppProxyPolicy.disabled);
 
 Timer? _saveTimer;
 Timer? _subUpdateTimer;
@@ -60,6 +62,7 @@ void initAppConfig() {
   autoCheckUpdate.value = stored.autoCheckUpdate;
   autoStart.value = stored.autoStart;
   tunStack.value = stored.tunStack;
+  perAppProxy.value = stored.perAppProxy;
   if (stored.themeMode != null) {
     final mode = _parseThemeMode(stored.themeMode!);
     if (mode != null) themeMode.value = mode;
@@ -136,13 +139,20 @@ void _startAutoSave() {
   _startSubUpdateTimer();
 }
 
-void _save() {
+/// 原子保存已确认的分应用策略，写入成功后更新界面状态。
+void savePerAppProxy(PerAppProxyPolicy policy) {
+  _save(policy: policy);
+  perAppProxy.value = policy;
+}
+
+void _save({PerAppProxyPolicy? policy}) {
   // ignored-version 不在内存 signal 里，保存前先从磁盘取回：
   // 否则这次整份覆盖写会把用户点的"忽略此版本"抹掉，导致每次启动都弹更新框。
   final stored = AppStoredConfig.fromJson(AppSettingsStorage.load());
   AppSettingsStorage.save(
     AppStoredConfig(
       ignoredVersion: stored.ignoredVersion,
+      perAppProxyJson: policy?.toJson() ?? stored.perAppProxyJson,
       selectedFile: selectedFile.value,
       profiles: profiles.value,
       delayTestUrl: delayTestUrl.value,

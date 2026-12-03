@@ -6,6 +6,7 @@ import 'package:singcast/core/lib_core.dart';
 import 'package:singcast/i18n/strings.g.dart';
 import 'package:singcast/presentation/widgets/animated_fab.dart';
 import 'package:singcast/presentation/widgets/sys_app_bar.dart';
+import 'package:singcast/presentation/widgets/per_app_proxy_settings.dart';
 import 'package:singcast/services/app_config.dart';
 import 'package:singcast/services/core_config.dart';
 import 'package:singcast/utils/constants.dart';
@@ -182,10 +183,8 @@ class _StatBadge extends StatelessWidget {
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: color, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -220,10 +219,8 @@ class _StatRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: color, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -483,6 +480,34 @@ class _ToggleFab extends StatelessWidget {
       final msg = e.toString();
       if (msg.contains('VPN_DENIED')) {
         showErrorDialog(context, t.home.vpnPermissionDenied);
+      } else if (msg.contains('PER_APP_POLICY_INVALID') ||
+          msg.contains('PER_APP_EMPTY_INCLUDE')) {
+        final invalid = msg.contains('PER_APP_POLICY_INVALID');
+        final open = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            content: Text(
+              invalid
+                  ? t.settings.perAppProxyInvalid
+                  : t.settings.perAppProxyEmptyInclude,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(
+                  MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+                ),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(t.settings.perAppProxyTitle),
+              ),
+            ],
+          ),
+        );
+        if (open == true && context.mounted) {
+          PerAppProxySettingsTile.open(context);
+        }
       } else {
         showErrorDialog(context, msg);
       }
@@ -765,9 +790,8 @@ class _InitErrorCard extends StatelessWidget {
               Expanded(
                 child: SelectableText(
                   err,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: cs.onErrorContainer),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: cs.onErrorContainer),
                 ),
               ),
               IconButton(

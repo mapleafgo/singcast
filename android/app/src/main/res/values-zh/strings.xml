@@ -7,4 +7,7 @@
     <string name="vpn_traffic">流量</string>
     <string name="tile_label">Singcast VPN</string>
     <string name="tile_no_config">VPN 配置不可用，请先在应用内开启 VPN</string>
+    <string name="per_app_policy_pending">分应用策略仍在保存。请等保存结束后重新连接。</string>
+    <string name="per_app_policy_invalid">已保存的分应用策略无效。请打开 Singcast 设置中的「分应用代理」修复。</string>
+    <string name="per_app_policy_empty">所选应用均不可用。请在「分应用代理」中更新名单。</string>
 </resources>

@@ -7,6 +7,57 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TileConfigReaderTest {
+    @Test
+    fun `旧配置关闭分应用且显式空策略报错`() {
+        assertEquals(PerAppProxyMode.disabled, TileConfigReader.parsePolicy("{}").mode)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            TileConfigReader.parsePolicy("""{"perAppProxy":null}""")
+        }
+    }
+
+    @Test
+    fun `仅接管规则替换受管入站的排除规则`() {
+        val policy = PerAppProxyPolicy(PerAppProxyMode.include, listOf("example.app"))
+        val config = PerAppTunConfig.create(
+            """{"inbounds":[{"type":"tun","tag":"tun-in","exclude_package":["old.app"]}]}""",
+            policy, setOf("example.app"),
+        )
+        val tun = org.json.JSONObject(config.content).getJSONArray("inbounds").getJSONObject(0)
+        assertEquals("example.app", tun.getJSONArray("include_package").getString(0))
+        assertFalse(tun.has("exclude_package"))
+        assertTrue(tun.getBoolean("auto_route"))
+    }
+
+    @Test
+    fun `两端共用的策略样例区分旧配置与损坏值`() {
+        val source = checkNotNull(javaClass.getResource("/per-app-proxy-settings.json")).readText()
+        val fixtures = org.json.JSONObject(source)
+        for (key in fixtures.keys()) {
+            val settings = fixtures.getJSONObject(key).toString()
+            when (key) {
+                "legacy" -> assertEquals(PerAppProxyMode.disabled, TileConfigReader.parsePolicy(settings).mode)
+                "valid" -> assertEquals(listOf("example.app"), TileConfigReader.parsePolicy(settings).packageNames)
+                else -> org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                    TileConfigReader.parsePolicy(settings)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `有效接管名单为空时阻止启动而空排除名单省略字段`() {
+        val input = """{"inbounds":[{"type":"tun","tag":"tun-in","include_package":["old.app"]}]}"""
+        val include = PerAppProxyPolicy(PerAppProxyMode.include, listOf("removed.app"))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            PerAppTunConfig.create(input, include, emptySet())
+        }
+        val exclude = include.copy(mode = PerAppProxyMode.exclude)
+        val result = PerAppTunConfig.create(input, exclude, emptySet())
+        val tun = org.json.JSONObject(result.content).getJSONArray("inbounds").getJSONObject(0)
+        assertFalse(tun.has("include_package"))
+        assertFalse(tun.has("exclude_package"))
+    }
+
     private val mergedWithoutDns = """{"inbounds":[]}"""
     private val mergedIpv6 = """{"dns":{"strategy":"prefer_ipv6"}}"""
     private val mergedIpv4 = """{"dns":{"strategy":"ipv4_only"}}"""

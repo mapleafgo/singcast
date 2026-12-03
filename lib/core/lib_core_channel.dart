@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart';
 
 import 'lib_core.dart';
+import '../services/per_app_proxy_apply.dart';
 import '../domain/connection.dart';
 import '../domain/enums.dart';
 import '../domain/proxy_group.dart';
@@ -24,10 +25,14 @@ class LibCoreChannel implements LibCorePlatform {
     _channel.setMethodCallHandler(_handleMethodCall);
   }
 
-  Future<void> _handleMethodCall(MethodCall call) async {
-    if (call.method == 'onEvent') {
+  Future<Object?> _handleMethodCall(MethodCall call) async {
+    if (call.method == 'onPerAppPolicyAuthorized') {
+      await PerAppProxyApply.authorize(call.arguments as String);
+    } else if (call.method == 'queryPerAppPolicyWrite') {
+      return PerAppProxyApply.committed(call.arguments as String);
+    } else if (call.method == 'onEvent') {
       final args = call.arguments;
-      if (args is! Map) return;
+      if (args is! Map) return null;
       final eventType = args['eventType'] as int? ?? -1;
       final payload = args['payload'] as String? ?? '';
       onCallback?.call(eventType, payload);
@@ -36,6 +41,7 @@ class LibCoreChannel implements LibCorePlatform {
     } else if (call.method == 'onVpnConnected') {
       onVpnConnected?.call();
     }
+    return null;
   }
 
   Future<dynamic> _invokeJson(
@@ -58,6 +64,17 @@ class LibCoreChannel implements LibCorePlatform {
       return null;
     }
   }
+
+  /// 查询当前 Android 用户可启动的应用。
+  static Future<List<Map<String, String>>> listPerAppProxyApps() async {
+    final values = await _channel.invokeListMethod<Map>('listPerAppProxyApps');
+    return values?.map((entry) => Map<String, String>.from(entry)).toList() ??
+        const [];
+  }
+
+  /// 查询当前 VPN 是否由系统锁定。
+  static Future<bool> isVpnLockdown() async =>
+      await _channel.invokeMethod<bool>('isVpnLockdown') ?? false;
 
   // --- Lifecycle ---
 

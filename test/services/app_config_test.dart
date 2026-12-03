@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:singcast/domain/config.dart';
 import 'package:singcast/domain/enums.dart';
+import 'package:singcast/domain/per_app_proxy_policy.dart';
+import 'package:singcast/services/app_config.dart' show perAppProxy;
 import 'package:singcast/services/core_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,6 +25,29 @@ const _profileJson = '''
 
 void main() {
   group('mergeProfileConfig sing-box JSON', () {
+    test('分应用策略不改变普通代理和 TUN 的订阅合并结果', () {
+      final previousConfig = coreConfig.value;
+      final previousPolicy = perAppProxy.value;
+      addTearDown(() {
+        coreConfig.value = previousConfig;
+        perAppProxy.value = previousPolicy;
+      });
+
+      for (final tunEnabled in [false, true]) {
+        coreConfig.value = SingboxConfig(
+          portEnabled: true,
+          tun: TunConfig(enable: tunEnabled),
+        );
+        perAppProxy.value = PerAppProxyPolicy.disabled;
+        final baseline = jsonDecode(mergeProfileConfig(_profileJson));
+
+        for (final mode in [PerAppProxyMode.exclude, PerAppProxyMode.include]) {
+          perAppProxy.value = PerAppProxyPolicy(mode, ['example.selected']);
+          expect(jsonDecode(mergeProfileConfig(_profileJson)), baseline);
+        }
+      }
+    });
+
     test('overrides mixed inbound and log level', () {
       coreConfig.value = SingboxConfig(
         mixedPort: 8080,

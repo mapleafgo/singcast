@@ -33,6 +33,18 @@ object TileConfigReader {
         )
     }
 
+    internal fun readPolicy(context: Context): PerAppProxyPolicy {
+        val file = File(context.filesDir, "settings.json")
+        return parsePolicy(if (file.exists()) file.readText() else null)
+    }
+
+    internal fun parsePolicy(settingsJson: String?): PerAppProxyPolicy {
+        if (settingsJson == null) return PerAppProxyPolicy.disabled
+        val settings = JSONObject(settingsJson)
+        if (!settings.has("perAppProxy")) return PerAppProxyPolicy.disabled
+        return PerAppProxyPolicy.parse(settings.opt("perAppProxy"))
+    }
+
     private fun parseIpv6(content: String?): Boolean {
         if (content.isNullOrEmpty()) return false
         return try {

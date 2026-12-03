@@ -7,4 +7,7 @@
     <string name="vpn_traffic">Traffic</string>
     <string name="tile_label">Singcast VPN</string>
     <string name="tile_no_config">VPN config unavailable, enable VPN in the app first</string>
+    <string name="per_app_policy_pending">The per-app policy is still being saved. Try connecting again after saving finishes.</string>
+    <string name="per_app_policy_invalid">The saved per-app policy is invalid. Open Per-app proxy in Singcast settings to repair it.</string>
+    <string name="per_app_policy_empty">No selected app is available. Update the selection in Per-app proxy.</string>
 </resources>
