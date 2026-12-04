@@ -1,12 +1,20 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:path/path.dart' as p;
 import 'package:signals_flutter/signals_flutter.dart';
 import 'package:singcast/core/lib_core.dart';
+import 'package:singcast/domain/desktop_per_app_proxy_policy.dart';
 import 'package:singcast/domain/enums.dart' show LogLevel;
+import 'package:singcast/domain/per_app_proxy_policy.dart';
+import 'package:singcast/i18n/strings.g.dart';
+import 'package:singcast/services/desktop_app_paths.dart';
+import 'package:singcast/services/desktop_per_app_proxy_apply.dart';
 import 'package:singcast/services/app_config.dart';
 import 'package:singcast/services/core_config.dart'
-    show coreConfig, mergeProfileConfig;
+    show coreConfig, ensureTunEnabled, mergeProfileConfig;
 import 'package:singcast/utils/constants.dart';
 import 'package:singcast/utils/log_file.dart';
 
@@ -20,6 +28,40 @@ String? _pendingReloadPath;
 /// 正在进行的重载，用于串行化：并发下发会让内核最终跑的配置不确定，
 /// 且 lastMergedConfig 交错写入后与内核实际配置不符，回滚会滚到错的配置上。
 Future<bool>? _activating;
+
+/// 通知设置页重新读取路径可用性。
+final desktopPathAvailabilityRevision = signal(0);
+Timer? _desktopPathTimer;
+List<String>? _lastDesktopPaths;
+bool _checkingDesktopPaths = false;
+
+Future<void> _checkDesktopPaths() async {
+  if (_checkingDesktopPaths) return;
+  final policy = desktopPerAppProxy.peek();
+  final available = policy.paths.map(desktopExecutablePath).nonNulls.toList();
+  final previous = _lastDesktopPaths;
+  if (listEquals(previous, available)) return;
+  _lastDesktopPaths = available;
+  desktopPathAvailabilityRevision.value++;
+  if (previous == null ||
+      policy.mode == PerAppProxyMode.disabled ||
+      !coreConfig.peek().tunEnabled ||
+      LibCore.instance.stateSignal.peek() != LibCore.kStateRunning) {
+    return;
+  }
+  _checkingDesktopPaths = true;
+  try {
+    final reloaded = await asyncProfile();
+    if (!identical(desktopPerAppProxy.peek(), policy)) return;
+    if (!reloaded) {
+      _lastDesktopPaths = previous;
+    } else if (policy.mode == PerAppProxyMode.include && available.isEmpty) {
+      profileError.value = t.settings.desktopPerAppPathsLost;
+    }
+  } finally {
+    _checkingDesktopPaths = false;
+  }
+}
 
 /// 内核进入 running 后补发被推迟的重载。由 LibCore 的状态回调触发。
 void flushPendingReload() {
@@ -42,9 +84,8 @@ void recordMergedConfig(String merged) {
 /// 非 TUN 重载（系统代理/直连）不写，否则关闭 VPN 后磁贴会读到
 /// 没有 tun inbound 的配置，建连后无网络且 TUN fd 无人关闭。
 void writeTunConfigCache(String merged) {
-  File(
-    p.join(Constants.homeDir.path, Constants.tunConfigCache),
-  ).writeAsStringSync(merged);
+  File(p.join(Constants.homeDir.path, Constants.tunConfigCache))
+      .writeAsStringSync(merged);
 }
 
 /// 记录合并配置并按需更新磁贴 TUN 缓存。
@@ -54,6 +95,19 @@ void cacheTunConfig(String merged) {
 }
 
 void startWatchingSelectedFile() {
+  if (supportsDesktopPerAppProxy) {
+    _desktopPathTimer?.cancel();
+    _lastDesktopPaths = desktopPerAppProxy
+        .peek()
+        .paths
+        .map(desktopExecutablePath)
+        .nonNulls
+        .toList();
+    _desktopPathTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_checkDesktopPaths()),
+    );
+  }
   // 内核转 running 时补发窗口期内被推迟的重载
   LibCore.instance.onKernelRunning = flushPendingReload;
   effect(() {
@@ -77,21 +131,106 @@ void startWatchingSelectedFile() {
 ///
 /// 内核支持热重载，切换订阅/配置变更无需重启内核。
 /// 提权重启等需要重启内核的场景由 enableTun 负责。
-Future<bool> _activateProfile(String profilePath) {
-  // 串行化：改端口武装的 1s 防抖定时器与手动开关代理可能并发下发两份配置，
-  // 完成顺序不定会让内核最终跑旧配置。
+Future<bool> _activateProfile(String profilePath) =>
+    _queueProfileUpdate(() => _doActivateProfile(profilePath));
+
+Future<bool> _queueProfileUpdate(Future<bool> Function() update) {
   final previous = _activating;
   final next = previous == null
-      ? _doActivateProfile(profilePath)
-      : previous
-            .then((_) => _doActivateProfile(profilePath))
-            .catchError((_) => _doActivateProfile(profilePath));
+      ? update()
+      : previous.then((_) => update(), onError: (Object _) => update());
   _activating = next;
-  next.whenComplete(() {
+  void clear() {
     if (identical(_activating, next)) _activating = null;
-  });
+  }
+
+  next.then((_) => clear(), onError: (Object _) => clear());
   return next;
 }
+
+/// 先确认内核接受候选配置，再保存本机策略。
+Future<bool> applyDesktopPerAppProxy(DesktopPerAppProxyPolicy policy) =>
+    _queueProfileUpdate(() async {
+      if (!supportsDesktopPerAppProxy) return false;
+      if (policy.mode == PerAppProxyMode.include &&
+          !policy.paths.any(isDesktopAppPathAvailable)) {
+        return false;
+      }
+
+      final core = LibCore.instance;
+      final file = selectedFile.peek();
+      if (!coreConfig.peek().tunEnabled) {
+        try {
+          saveDesktopPerAppProxy(policy);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+      if (file == null || core.stateSignal.peek() != LibCore.kStateRunning) {
+        return false;
+      }
+
+      final previous = lastMergedConfig.peek();
+      if (previous == null) return false;
+      final proxy = ruleSetProxy.peek();
+      final connectionConfig = coreConfig.peek();
+      void reportFailure(Object error) {
+        LogFileWriter.instance?.log(
+          'desktop policy apply failed: $error',
+          level: LogLevel.warning,
+          name: 'profile',
+        );
+      }
+
+      try {
+        final path = p.isAbsolute(file)
+            ? file
+            : p.join(Constants.homeDir.path, Constants.profilesDir, file);
+        final content = await File(path).readAsString();
+        final candidate = mergeProfileConfig(content, desktopPolicy: policy);
+        return await commitDesktopPolicy(
+          candidate: candidate,
+          validate: core.checkConfig,
+          apply: (configuration) => core.startCoreWithContent(
+            configuration,
+            ruleSetProxy: proxy,
+            enabledVpn: true,
+          ),
+          isCurrent: () =>
+              selectedFile.peek() == file &&
+              identical(coreConfig.peek(), connectionConfig) &&
+              ruleSetProxy.peek() == proxy,
+          save: () {
+            saveDesktopPerAppProxy(policy);
+            _lastDesktopPaths = policy.paths
+                .map(desktopExecutablePath)
+                .nonNulls
+                .toList();
+            recordMergedConfig(candidate);
+          },
+          restore: () async {
+            if (coreConfig.peek().tunEnabled) {
+              await core.startCoreWithContent(
+                previous,
+                ruleSetProxy: proxy,
+                enabledVpn: true,
+              );
+            } else {
+              await core.stopCore();
+            }
+          },
+          disconnect: () async {
+            ensureTunEnabled(false);
+            await core.stopCore();
+          },
+          reportFailure: reportFailure,
+        );
+      } catch (error) {
+        reportFailure(error);
+        return false;
+      }
+    });
 
 Future<bool> _doActivateProfile(String profilePath) async {
   try {

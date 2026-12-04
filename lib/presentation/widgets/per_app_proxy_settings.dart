@@ -3,35 +3,18 @@ import 'package:singcast/core/lib_core_channel.dart';
 import 'package:singcast/domain/per_app_proxy_policy.dart';
 import 'package:singcast/data/local/app_settings_storage.dart';
 import 'package:singcast/i18n/strings.g.dart';
+import 'package:singcast/presentation/widgets/per_app_proxy_controls.dart';
 import 'package:singcast/services/app_config.dart';
 import 'package:singcast/services/per_app_proxy_apply.dart';
 
-class PerAppProxySettingsTile extends StatelessWidget {
-  const PerAppProxySettingsTile({super.key});
-
-  static void open(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const _PerAppProxyPage()));
-  }
+class AndroidPerAppProxyPage extends StatefulWidget {
+  const AndroidPerAppProxyPage({super.key});
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    title: Text(t.settings.perAppProxyTitle),
-    onTap: () => Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const _PerAppProxyPage())),
-  );
+  State<AndroidPerAppProxyPage> createState() => _PerAppProxyPageState();
 }
 
-class _PerAppProxyPage extends StatefulWidget {
-  const _PerAppProxyPage();
-
-  @override
-  State<_PerAppProxyPage> createState() => _PerAppProxyPageState();
-}
-
-class _PerAppProxyPageState extends State<_PerAppProxyPage> {
+class _PerAppProxyPageState extends State<AndroidPerAppProxyPage> {
   late final _installed = LibCoreChannel.listPerAppProxyApps();
   late final _lockdown = LibCoreChannel.isVpnLockdown();
   late final _stored = perAppProxy.value;
@@ -139,17 +122,10 @@ class _PerAppProxyPageState extends State<_PerAppProxyPage> {
                         ? Text(t.settings.perAppProxyLockdown)
                         : const SizedBox.shrink(),
                   ),
-                  DropdownButton<PerAppProxyMode>(
+                  PerAppProxyModeSelector(
                     value: _mode,
-                    isExpanded: true,
-                    items: [
-                      for (final mode in PerAppProxyMode.values)
-                        DropdownMenuItem(
-                          value: mode,
-                          child: Text(_label(mode)),
-                        ),
-                    ],
-                    onChanged: (mode) => setState(() => _mode = mode!),
+                    label: _label,
+                    onChanged: (mode) => setState(() => _mode = mode),
                   ),
                   TextField(
                     decoration: InputDecoration(

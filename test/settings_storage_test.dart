@@ -7,6 +7,31 @@ import 'package:singcast/domain/enums.dart';
 import 'package:singcast/utils/constants.dart';
 
 void main() {
+  test('旧设置默认关闭桌面分应用代理并写入空名单', () {
+    expect(AppStoredConfig.fromJson({}).toJson()['desktopPerAppProxy'], {
+      'mode': 'disabled',
+      'paths': <String>[],
+    });
+  });
+
+  test('桌面分应用策略经过读取、复制和写入后保留模式与路径', () {
+    final path = Directory.systemTemp.absolute.path;
+    final json = {
+      'desktopPerAppProxy': {
+        'mode': 'include',
+        'paths': [path, path, 'relative'],
+      },
+    };
+
+    expect(
+      AppStoredConfig.fromJson(json).copyWith().toJson(),
+      containsPair('desktopPerAppProxy', {
+        'mode': 'include',
+        'paths': [path],
+      }),
+    );
+  });
+
   test('旧设置默认关闭分应用代理并完整写入名单', () {
     expect(AppStoredConfig.fromJson({}).toJson()['perAppProxy'], {
       'mode': 'disabled',

@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:singcast/presentation/widgets/desktop_per_app_proxy_settings.dart';
+import 'package:singcast/presentation/widgets/per_app_proxy_controls.dart';
+import 'package:singcast/services/desktop_app_paths.dart';
 import 'package:singcast/presentation/widgets/per_app_proxy_settings.dart';
 import 'package:singcast/domain/enums.dart';
 import 'package:singcast/i18n/strings.g.dart';
@@ -84,7 +87,12 @@ class SettingsPage extends StatelessWidget {
               value: config.ipv6 ?? false,
               onChanged: (v) => updateCoreConfig(ipv6: v),
             ),
-            if (Platform.isAndroid) const PerAppProxySettingsTile(),
+            if (Platform.isAndroid || supportsDesktopPerAppProxy)
+              PerAppProxySettingsTile(
+                pageBuilder: (_) => Platform.isAndroid
+                    ? const AndroidPerAppProxyPage()
+                    : const DesktopPerAppProxyPage(),
+              ),
             if (Constants.isDesktop)
               l10nBuilder((context) {
                 return _ChoiceTile<TunStack>(

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:singcast/domain/desktop_per_app_proxy_policy.dart';
 import 'package:singcast/domain/enums.dart';
 import 'package:singcast/domain/profile.dart';
 import 'package:singcast/domain/per_app_proxy_policy.dart';
@@ -75,6 +76,7 @@ class AppStoredConfig {
   final TunStack tunStack;
   final String ruleSetProxy;
   final Object? perAppProxyJson;
+  final DesktopPerAppProxyPolicy desktopPerAppProxy;
 
   PerAppProxyPolicy? get perAppProxy =>
       PerAppProxyPolicy.tryParse(perAppProxyJson);
@@ -92,6 +94,7 @@ class AppStoredConfig {
     this.autoStart = false,
     this.tunStack = TunStack.mixed,
     String? ruleSetProxy,
+    this.desktopPerAppProxy = DesktopPerAppProxyPolicy.disabled,
     this.perAppProxyJson = const {
       'mode': 'disabled',
       'packageNames': <String>[],
@@ -123,6 +126,9 @@ class AppStoredConfig {
         autoStart: json['auto-start'] as bool? ?? false,
         tunStack: _parseTunStack(json['tun-stack'] as String?),
         ruleSetProxy: json['rule-set-proxy'] as String?,
+        desktopPerAppProxy: DesktopPerAppProxyPolicy.fromJson(
+          json[DesktopPerAppProxyPolicy.settingsKey],
+        ),
         perAppProxyJson: json.containsKey(PerAppProxyPolicy.settingsKey)
             ? json[PerAppProxyPolicy.settingsKey]
             : PerAppProxyPolicy.disabled.toJson(),
@@ -141,6 +147,7 @@ class AppStoredConfig {
     'auto-start': autoStart,
     'tun-stack': tunStack.name,
     'rule-set-proxy': ruleSetProxy,
+    DesktopPerAppProxyPolicy.settingsKey: desktopPerAppProxy.toJson(),
     PerAppProxyPolicy.settingsKey: perAppProxy?.toJson() ?? perAppProxyJson,
   };
 
@@ -161,6 +168,7 @@ class AppStoredConfig {
     TunStack? tunStack,
     String? ruleSetProxy,
     PerAppProxyPolicy? perAppProxy,
+    DesktopPerAppProxyPolicy? desktopPerAppProxy,
   }) => AppStoredConfig(
     selectedFile: selectedFile ?? this.selectedFile,
     profiles: profiles ?? this.profiles,
@@ -176,6 +184,7 @@ class AppStoredConfig {
     autoStart: autoStart ?? this.autoStart,
     tunStack: tunStack ?? this.tunStack,
     ruleSetProxy: ruleSetProxy ?? this.ruleSetProxy,
+    desktopPerAppProxy: desktopPerAppProxy ?? this.desktopPerAppProxy,
     perAppProxyJson: perAppProxy?.toJson() ?? perAppProxyJson,
   );
 }

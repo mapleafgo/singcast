@@ -8,16 +8,24 @@ import 'package:singcast/i18n/strings.g.dart';
 import 'package:singcast/data/local/app_settings_storage.dart';
 import 'package:singcast/domain/per_app_proxy_policy.dart';
 import 'package:singcast/services/app_config.dart';
+import 'package:singcast/presentation/widgets/per_app_proxy_controls.dart';
 import 'package:singcast/presentation/widgets/per_app_proxy_settings.dart';
 import 'package:singcast/presentation/pages/settings_page.dart';
 import 'package:singcast/utils/constants.dart';
 
+Widget _buildPolicyPage(BuildContext context) => const AndroidPerAppProxyPage();
+
 void main() {
-  testWidgets('非 Android 设置页不提供分应用入口', (tester) async {
+  testWidgets('非 Android 设置页不打开 Android 分应用编辑器', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
     await tester.pump();
-    expect(find.byType(PerAppProxySettingsTile), findsNothing);
-  });
+    final entry = find.byType(PerAppProxySettingsTile);
+    if (entry.evaluate().isNotEmpty) {
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+    }
+    expect(find.byType(AndroidPerAppProxyPage), findsNothing);
+  }, skip: Platform.isAndroid);
 
   testWidgets('按包名查找同名应用，空接管名单不能保存', (tester) async {
     const channel = MethodChannel(Constants.methodChannelName);
@@ -31,7 +39,11 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: PerAppProxySettingsTile())),
+      const MaterialApp(
+        home: Scaffold(
+          body: PerAppProxySettingsTile(pageBuilder: _buildPolicyPage),
+        ),
+      ),
     );
     await tester.tap(find.text(t.settings.perAppProxyTitle));
     await tester.pumpAndSettle();
@@ -86,7 +98,11 @@ void main() {
       directory.deleteSync(recursive: true);
     });
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: PerAppProxySettingsTile())),
+      const MaterialApp(
+        home: Scaffold(
+          body: PerAppProxySettingsTile(pageBuilder: _buildPolicyPage),
+        ),
+      ),
     );
     await tester.tap(find.text(t.settings.perAppProxyTitle));
     await tester.pumpAndSettle();
@@ -147,7 +163,11 @@ void main() {
       messenger.setMockMethodCallHandler(channel, null);
     });
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: PerAppProxySettingsTile())),
+      const MaterialApp(
+        home: Scaffold(
+          body: PerAppProxySettingsTile(pageBuilder: _buildPolicyPage),
+        ),
+      ),
     );
     await tester.tap(find.text(t.settings.perAppProxyTitle));
     await tester.pumpAndSettle();

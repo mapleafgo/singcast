@@ -6,6 +6,7 @@ import 'package:singcast/core/lib_core.dart';
 import 'package:singcast/i18n/strings.g.dart';
 import 'package:singcast/presentation/widgets/animated_fab.dart';
 import 'package:singcast/presentation/widgets/sys_app_bar.dart';
+import 'package:singcast/presentation/widgets/per_app_proxy_controls.dart';
 import 'package:singcast/presentation/widgets/per_app_proxy_settings.dart';
 import 'package:singcast/services/app_config.dart';
 import 'package:singcast/services/core_config.dart';
@@ -506,7 +507,10 @@ class _ToggleFab extends StatelessWidget {
           ),
         );
         if (open == true && context.mounted) {
-          PerAppProxySettingsTile.open(context);
+          PerAppProxySettingsTile.open(
+            context,
+            (_) => const AndroidPerAppProxyPage(),
+          );
         }
       } else {
         showErrorDialog(context, msg);

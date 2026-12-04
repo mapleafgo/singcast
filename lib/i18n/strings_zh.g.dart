@@ -298,6 +298,30 @@ class Translations$settings$zh {
 	/// zh: '应用失败，VPN 已断开。'
 	String get perAppProxyDisconnected => '应用失败，VPN 已断开。';
 
+	/// zh: '指定应用直连'
+	String get desktopPerAppExclude => '指定应用直连';
+
+	/// zh: '仅指定应用使用订阅规则'
+	String get desktopPerAppInclude => '仅指定应用使用订阅规则';
+
+	/// zh: '添加可执行文件'
+	String get desktopPerAppAdd => '添加可执行文件';
+
+	/// zh: '开启 TUN 后应用此策略。'
+	String get desktopPerAppPaused => '开启 TUN 后应用此策略。';
+
+	/// zh: '当前生效：$mode'
+	String desktopPerAppActive({required Object mode}) => '当前生效：${mode}';
+
+	/// zh: '无法识别来源的连接继续使用订阅规则。'
+	String get desktopPerAppUnknown => '无法识别来源的连接继续使用订阅规则。';
+
+	/// zh: '名单中已没有可用应用，新连接已恢复使用订阅规则。重新选取应用后可恢复分应用设置。'
+	String get desktopPerAppPathsLost => '名单中已没有可用应用，新连接已恢复使用订阅规则。重新选取应用后可恢复分应用设置。';
+
+	/// zh: '无法使用此文件，请重新选择。'
+	String get desktopPerAppInvalidPath => '无法使用此文件，请重新选择。';
+
 	/// zh: '分应用代理'
 	String get perAppProxyTitle => '分应用代理';
 
@@ -802,6 +826,14 @@ extension on Translations {
 			'settings.perAppProxyReconnect' => '保存后将短暂重连 VPN。',
 			'settings.perAppProxyRestored' => '应用失败，已恢复之前的策略。',
 			'settings.perAppProxyDisconnected' => '应用失败，VPN 已断开。',
+			'settings.desktopPerAppExclude' => '指定应用直连',
+			'settings.desktopPerAppInclude' => '仅指定应用使用订阅规则',
+			'settings.desktopPerAppAdd' => '添加可执行文件',
+			'settings.desktopPerAppPaused' => '开启 TUN 后应用此策略。',
+			'settings.desktopPerAppActive' => ({required Object mode}) => '当前生效：${mode}',
+			'settings.desktopPerAppUnknown' => '无法识别来源的连接继续使用订阅规则。',
+			'settings.desktopPerAppPathsLost' => '名单中已没有可用应用，新连接已恢复使用订阅规则。重新选取应用后可恢复分应用设置。',
+			'settings.desktopPerAppInvalidPath' => '无法使用此文件，请重新选择。',
 			'settings.perAppProxyTitle' => '分应用代理',
 			'settings.perAppProxyDisabled' => '关闭',
 			'settings.perAppProxyExclude' => '排除所选应用',

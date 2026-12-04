@@ -169,6 +169,14 @@ class _Translations$settings$en extends Translations$settings$zh {
 	@override String get perAppProxyReconnect => 'Saving will briefly reconnect the VPN.';
 	@override String get perAppProxyRestored => 'Could not apply the policy. The previous policy was restored.';
 	@override String get perAppProxyDisconnected => 'Could not apply the policy. The VPN is disconnected.';
+	@override String get desktopPerAppExclude => 'Direct for selected apps';
+	@override String get desktopPerAppInclude => 'Subscription rules for selected apps only';
+	@override String get desktopPerAppAdd => 'Add executable';
+	@override String get desktopPerAppPaused => 'Enable TUN to apply this policy.';
+	@override String desktopPerAppActive({required Object mode}) => 'Active: ${mode}';
+	@override String get desktopPerAppUnknown => 'Connections from unknown sources follow subscription rules.';
+	@override String get desktopPerAppPathsLost => 'No selected applications are available. New connections now follow subscription rules. Select applications again to restore the per-app policy.';
+	@override String get desktopPerAppInvalidPath => 'This file could not be used. Choose another file.';
 	@override String get perAppProxyTitle => 'Per-app proxy';
 	@override String get perAppProxyDisabled => 'Disabled';
 	@override String get perAppProxyExclude => 'Exclude selected apps';
@@ -428,6 +436,14 @@ extension on TranslationsEn {
 			'settings.perAppProxyReconnect' => 'Saving will briefly reconnect the VPN.',
 			'settings.perAppProxyRestored' => 'Could not apply the policy. The previous policy was restored.',
 			'settings.perAppProxyDisconnected' => 'Could not apply the policy. The VPN is disconnected.',
+			'settings.desktopPerAppExclude' => 'Direct for selected apps',
+			'settings.desktopPerAppInclude' => 'Subscription rules for selected apps only',
+			'settings.desktopPerAppAdd' => 'Add executable',
+			'settings.desktopPerAppPaused' => 'Enable TUN to apply this policy.',
+			'settings.desktopPerAppActive' => ({required Object mode}) => 'Active: ${mode}',
+			'settings.desktopPerAppUnknown' => 'Connections from unknown sources follow subscription rules.',
+			'settings.desktopPerAppPathsLost' => 'No selected applications are available. New connections now follow subscription rules. Select applications again to restore the per-app policy.',
+			'settings.desktopPerAppInvalidPath' => 'This file could not be used. Choose another file.',
 			'settings.perAppProxyTitle' => 'Per-app proxy',
 			'settings.perAppProxyDisabled' => 'Disabled',
 			'settings.perAppProxyExclude' => 'Exclude selected apps',

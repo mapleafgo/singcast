@@ -10,7 +10,10 @@ import 'package:singcast/i18n/strings.g.dart';
 import 'package:singcast/data/local/core_config_storage.dart';
 import 'package:singcast/domain/config.dart';
 import 'package:singcast/domain/enums.dart';
+import 'package:singcast/domain/desktop_per_app_proxy_policy.dart';
 import 'package:singcast/services/app_config.dart';
+import 'package:singcast/services/desktop_app_paths.dart';
+import 'package:singcast/services/desktop_per_app_routing.dart';
 import 'package:singcast/services/core_reload.dart'
     show asyncProfile, cacheTunConfig;
 import 'package:singcast/utils/constants.dart';
@@ -315,7 +318,10 @@ class TunElevationException implements Exception {
 }
 
 /// Overlay [SingboxConfig] values onto the profile JSON.
-String mergeProfileConfig(String jsonContent) {
+String mergeProfileConfig(
+  String jsonContent, {
+  DesktopPerAppProxyPolicy? desktopPolicy,
+}) {
   final doc = jsonDecode(jsonContent) as Map<String, dynamic>;
   final config = coreConfig.value;
 
@@ -388,5 +394,8 @@ String mergeProfileConfig(String jsonContent) {
     doc['dns'] = dns;
   }
 
+  if (config.tunEnabled && supportsDesktopPerAppProxy) {
+    applyDesktopPerAppRouting(doc, desktopPolicy ?? desktopPerAppProxy.value);
+  }
   return jsonEncode(doc);
 }
