@@ -89,3 +89,9 @@ description: Android 分应用代理实施任务
 - [X] T029 补齐 `android/app/src/test/kotlin/cn/mapleafgo/singcast/PerAppTunConfigTest.kt` 的入站缺失或重复用例、`test/presentation/per_app_proxy_settings_test.dart` 的平台入口、多选、关闭与切换保留、不可用条目及保存反馈用例，以及 `test/core/per_app_proxy_channel_test.dart` 的重复回执和请求关联用例，依据 FR-002、FR-004、FR-005、T008、T009、T015、T018、T019（partial）
 - [X] T030 按 `specs/001-per-app-proxy/quickstart.md` 分别通过主界面、快捷磁贴和系统始终开启发起连接，并在活跃会话切换订阅触发热重载；记录 TUN 与两应用出口在重载前后均符合已保存的包名策略，依据 FR-005、FR-006、T013、T023（partial）
 - [X] T031 在 `specs/001-per-app-proxy/quickstart.md` 记录 50 项规模下五名首次使用者的计时结果，并补 iOS 与桌面的设置入口和连接回归记录；缺少设备、参与者或运行环境时明确标注对应阻塞，依据 SC-002、FR-008、T024、T025（partial）
+
+## 阶段 8：Android 10 兼容
+
+- [X] T032 将 `android/app/build.gradle` 最低 SDK 调整到 Android 10（API 29），审计并替换较新版本专属 API 的无保护调用，保持 Android 较新版本行为，核对插件和 AAR 的最低版本，覆盖通知权限与磁贴授权入口。
+- [X] T033 在 `android/app/src/main/kotlin/cn/mapleafgo/singcast/InstalledApps.kt` 增加 Android 10 可用的应用查询路径，保留较新版本行为，并验证 API 29 与较新系统共用的枚举路径以及异常和空列表的通道结果。
+- [X] T034 在 Android API 29 模拟器执行 `specs/001-per-app-proxy/quickstart.md` 的安装、应用查询、三模式出口、在线更新、权限撤销和重启验收，并与较新系统结果对照。

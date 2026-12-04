@@ -1,13 +1,11 @@
 package cn.mapleafgo.singcast
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 
 /// 磁贴首次建连时的 VPN 授权中转：透明、授权成功后建连并自动 finish，
 /// 不展示 App 界面。
@@ -36,17 +34,12 @@ class VpnPermissionActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (needNotificationPermission()) {
+        if (needsNotificationPermission()) {
             AppLog.i(TAG, "requesting notification permission")
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             requestVpnAndConnect()
         }
-    }
-
-    private fun needNotificationPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
     }
 
     private fun requestVpnAndConnect() {

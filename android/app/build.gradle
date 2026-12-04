@@ -51,7 +51,7 @@ android {
 
   defaultConfig {
     applicationId "cn.mapleafgo.singcast"
-    minSdkVersion 34
+    minSdkVersion 29
     targetSdkVersion flutter.targetSdkVersion
     versionCode flutterVersionCode.toInteger()
     versionName flutterVersionName

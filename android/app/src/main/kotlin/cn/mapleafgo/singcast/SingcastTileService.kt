@@ -1,9 +1,9 @@
 package cn.mapleafgo.singcast
 
-import android.Manifest
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.os.Build
 import android.net.VpnService
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -66,8 +66,7 @@ class SingcastTileService : TileService() {
         val prepare = VpnService.prepare(this)
         // 通知权限缺失时前台通知不显示，用户将无法从通知栏
         // 查看状态/断开 VPN，与 App 路径保持一致：一并走授权中转请求。
-        val needNotification = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+        val needNotification = needsNotificationPermission()
         if (prepare != null || needNotification) {
             AppLog.i(
                 TAG,
@@ -91,8 +90,15 @@ class SingcastTileService : TileService() {
         startForegroundService(intent)
     }
 
+    // Android 13 及以下只能使用 Intent 重载。
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
     private fun startPermissionActivity() {
         val intent = Intent(this, VpnPermissionActivity::class.java)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
         val pi = PendingIntent.getActivity(
             this,
             0,

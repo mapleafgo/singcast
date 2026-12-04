@@ -34,3 +34,13 @@
 - **决定**：验收先检查客户端请求的实际路径。延迟对照使用同一设备、应用、网络与操作流程，记录重复测量结果。
 - **依据**：Issue 中的加载延迟是用户报告的现象，当前资料无法确定成因或改善幅度。
 - **备选方案**：将特定应用的延迟降幅设为发布门槛会受到服务端和网络波动影响。
+
+## Android 10 版本边界
+
+- **决定**：以 API 29 为最低安装版本，保留现有目标版本。核对应用、插件与内核 AAR 的最低版本要求，并以实际安装和建连验证。
+- **应用列表**：使用最低版本支持的启动入口查询，沿用包名去重与显示规则。现有 `ResolveInfoFlags` 重载要求 API 33。 [PackageManager](https://developer.android.com/reference/android/content/pm/PackageManager)
+- **通知权限**：运行时通知授权仅在 API 33 起请求。VPN 系统授权仍由各连接入口处理。 [通知运行时权限](https://developer.android.com/develop/ui/views/notifications/notification-permission)
+- **磁贴授权**：API 34 起使用 `PendingIntent` 重载，较早系统使用 `Intent` 重载。 [TileService](https://developer.android.com/reference/android/service/quicksettings/TileService)
+- **评估过的方案**：只降低安装版本会漏掉运行时接口差异。按系统版本处理权限与磁贴接口，并用两个系统层级验收。
+- **物理网络监听**：API 31 起沿用系统最佳匹配回调。API 29–30 通过带 `NOT_VPN` 条件的网络请求监听物理网络，注册与注销使用同一回调。低版本网络请求使用 `CHANGE_NETWORK_STATE`。
+- **前台 VPN 服务**：API 34 起显式传入 `specialUse` 类型。API 29–33 使用两参数启动接口。

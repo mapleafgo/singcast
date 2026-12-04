@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.VpnService
+import android.os.Build
 import android.os.Binder
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
@@ -679,11 +680,16 @@ class SingcastVpnService : VpnService() {
         .build()
 
     private fun showNotification() {
-        startForeground(
-            NOTIFY_ID,
-            buildNotification(),
-            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-        )
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFY_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            startForeground(NOTIFY_ID, notification)
+        }
     }
 
     private fun updateNotification() {

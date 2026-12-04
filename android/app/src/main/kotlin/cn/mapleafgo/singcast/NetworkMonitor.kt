@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.system.Os
@@ -82,7 +83,12 @@ object NetworkMonitor {
                 }
             }
             defaultNetworkCallback = callback
-            cm.registerBestMatchingNetworkCallback(defaultNetworkRequest, callback, mainHandler)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                cm.registerBestMatchingNetworkCallback(defaultNetworkRequest, callback, mainHandler)
+            } else {
+                // 在 VPN 活动期间仍跟踪满足条件的物理网络。
+                cm.requestNetwork(defaultNetworkRequest, callback, mainHandler)
+            }
         } catch (e: Exception) {
             AppLog.e(TAG, "startMonitoring: failed", e)
         }
